@@ -10,9 +10,10 @@ denominator. Keep them here and import.
 Scripts, notebooks and analysis folders cited below that are not in LVTShift are in the sibling
 Philadelphia research repo, `philly_land_tax_research`, which imports this module.
 
-Rate and revenue sources are cited per year. The combined rate has been 1.3998% throughout;
-what changes is how it splits, which only affects the cross-check, not the revenue-neutral
-model itself (that runs on the combined levy).
+Rate and revenue sources are cited per year. The combined rate was 1.34% for TY2014-2015 and
+has been 1.3998% since TY2016; what changes after that is how it splits, which only affects the
+cross-check, not the revenue-neutral model itself (that runs on the combined levy). TY2015-2021
+are here for historical bills (the reassessment-history analysis), with no revenue target.
 """
 from __future__ import annotations
 
@@ -74,8 +75,34 @@ class TaxYear:
 # 2024-06-14). The assessment-history pulls' modal exempt total reproduces each amount
 # (build_philadelphia_abatement_classification.infer_homestead_amounts).
 _CODE_RATES = "Phila. Code § 19-1301(2)(a) (City) and § 19-1801(3) (School District), Bill No. 240180."
+# TY2014-2015 rates and the TY2016 step: the City's "Summary Schedule of Tax Rates since 1952" (Department of
+# Revenue, revised 2016-08-29, https://www.phila.gov/media/20170209151310/SUMMARY-SCHEDULE-OF-TAX-RATES-SINCE-1952-
+# revised-8.29.16.pdf): "2014 & 2015 .6018% .7382% 1.34%" and "2016 & Subsequent Years .6317% .7681% 1.3998%".
+# Homestead: $30,000 "commencing in tax year 2014, through and including tax year 2018" (Phila. Code § 19-1301.1,
+# homestead exclusion); $40,000 for TY2019 (City Controller, "The Accuracy and Fairness of Philadelphia's Property
+# Assessments", 2019-01-17: "by $40,000 in tax year 2019"); $45,000 for TY2020-2022 (phila.gov, "Real Estate Tax").
+_SCHEDULE = "City Department of Revenue, Summary Schedule of Tax Rates since 1952 (rev. 2016-08-29)."
+_HISTORICAL = " No revenue target recorded: used for historical bills, not for a revenue-neutral solve."
+
+
+def _historical(year: int, city: float, school: float, homestead: int, homestead_source: str) -> "TaxYear":
+    return TaxYear(year=year, city_rate_pct=city, school_rate_pct=school, city_revenue_target=None,
+                   target_kind="none", source=_SCHEDULE + " Homestead: " + homestead_source + _HISTORICAL,
+                   homestead_exemption=homestead)
+
+
+_HOMESTEAD_30K = "$30,000 for TY2014-2018, Phila. Code § 19-1301.1."
+_HOMESTEAD_40K = "$40,000 for TY2019, City Controller property assessment review (2019-01-17)."
+_HOMESTEAD_45K = "$45,000 for TY2020-2022, phila.gov Real Estate Tax page."
 
 _PARAMS: dict[int, TaxYear] = {
+    2015: _historical(2015, 0.6018, 0.7382, 30_000, _HOMESTEAD_30K),
+    2016: _historical(2016, 0.6317, 0.7681, 30_000, _HOMESTEAD_30K),
+    2017: _historical(2017, 0.6317, 0.7681, 30_000, _HOMESTEAD_30K),
+    2018: _historical(2018, 0.6317, 0.7681, 30_000, _HOMESTEAD_30K),
+    2019: _historical(2019, 0.6317, 0.7681, 40_000, _HOMESTEAD_40K),
+    2020: _historical(2020, 0.6317, 0.7681, 45_000, _HOMESTEAD_45K),
+    2021: _historical(2021, 0.6317, 0.7681, 45_000, _HOMESTEAD_45K),
     2022: TaxYear(
         year=2022,
         city_rate_pct=0.6317,
@@ -222,7 +249,7 @@ def split_zero_building_parcels(
     their OPA category, and keep their exemption.
 
     Pass `homestead_exemption` from `tax_year_params(year)`, not a literal: the amount has
-    moved four times ($30K -> $40K -> $45K -> $80K -> $100K) and using the wrong year's cap
+    moved four times ($30K -> $40K -> $45K -> $80K -> $100K, TY2014-2025) and using the wrong year's cap
     silently moves parcels across the abated/homestead boundary.
 
     Parameters
